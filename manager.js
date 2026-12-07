@@ -750,6 +750,7 @@ function setLinkPeriod(pid) {
 function renderStaffLink() {
   const data = buildRosterLinkData(state.roster, linkPeriod());
   const url = new URL("staff.html", location.href);
+  url.search = "openExternalBrowser=1"; // LINEから開いたときにデフォルトブラウザで開くための公式パラメータ
   url.hash = "r=" + encodeData(data);
   staffLinkEl.value = url.toString();
   document.getElementById("line-staff-link").href =
@@ -990,6 +991,7 @@ function periodCalendarWeeks(period) {
 }
 // pdf-lib を CDN から読み込む（初回だけ）。PDF作成にはネット接続が必要
 let pdfLibPromise = null;
+let lastPdfFile = null; // 直近に作成したシフト表PDF（共有ボタン用）
 function loadPdfLib() {
   if (window.PDFLib) return Promise.resolve(window.PDFLib);
   if (!pdfLibPromise) {
@@ -1123,14 +1125,37 @@ async function makeShiftPdf(btn) {
     const pdfBytes = await doc.save();
     const blob = new Blob([pdfBytes], { type: "application/pdf" });
     const p = periodToParts(period);
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "シフト表_" + periodToMonth(period) + "-" + (p.half === 1 ? "前半" : "後半") + ".pdf";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-    showNotice("シフト表のPDFを作成しました（店舗別" + state.stores.length + "ページ＋個人別" + people.length + "ページ）。");
+    const fileName = "シフト表_" + periodToMonth(period) + "-" + (p.half === 1 ? "前半" : "後半") + ".pdf";
+    const counts = "店舗別" + state.stores.length + "ページ＋個人別" + people.length + "ページ";
+    // 作ったらまず共有シートを開く（対応ブラウザのみ）。ダメならダウンロードに切り替える
+    lastPdfFile = null;
+    let shareState = "unsupported";
+    const file = new File([blob], fileName, { type: "application/pdf" });
+    if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [file] })) {
+      lastPdfFile = file;
+      try {
+        await navigator.share({ files: [file], title: fileName });
+        shareState = "shared";
+      } catch (e) {
+        shareState = (e && e.name === "AbortError") ? "cancelled" : "failed";
+      }
+    }
+    const sharePdfBtn = document.getElementById("share-pdf");
+    if (sharePdfBtn) sharePdfBtn.hidden = !lastPdfFile;
+    if (shareState === "shared") {
+      showNotice("シフト表のPDFを作成して、共有を開きました（" + counts + "）。");
+    } else if (shareState === "cancelled") {
+      showNotice("シフト表のPDFを作成しました（" + counts + "）。共有はキャンセルされました。「PDFを共有する」ボタンから送れます。");
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      showNotice("シフト表のPDFを作成しました（" + counts + "）。" + (lastPdfFile ? "「PDFを共有する」ボタンからも共有できます。" : ""));
+    }
   } catch (e) {
     showNotice("PDFを作成できませんでした。ネット接続を確認してもう一度試してください。");
   } finally {
@@ -1139,6 +1164,12 @@ async function makeShiftPdf(btn) {
   }
 }
 document.getElementById("make-pdf").addEventListener("click", function () { makeShiftPdf(this); });
+document.getElementById("share-pdf").addEventListener("click", async function () {
+  if (!lastPdfFile) return;
+  try {
+    await navigator.share({ files: [lastPdfFile], title: lastPdfFile.name });
+  } catch (e) { /* 共有がキャンセルされた場合は何もしない */ }
+});
 
 /* ---------- 書き出し／読み込み／初期化 ---------- */
 document.getElementById("export-json").addEventListener("click", function () {
@@ -1177,7 +1208,7 @@ document.getElementById("make-backup").addEventListener("click", async function 
   try {
     const data = buildBackupData(state, formatMonthValue(new Date()));
     const code = await encodeBackup(data);
-    const url = location.origin + location.pathname + "#backup=" + code;
+    const url = location.origin + location.pathname + "?openExternalBrowser=1#backup=" + code;
     const urlEl = document.getElementById("backup-url");
     urlEl.value = url;
     document.getElementById("backup-box").hidden = false;
@@ -1262,6 +1293,7 @@ function renderAll() {
   renderGrids();
 }
 function init() {
+  loadPdfLib().catch(function () { /* 先読みに失敗しても、PDF作成時に再試行する */ });
   fillMonthSelects(monthYearEl, monthMonthEl);
   fillMonthSelects(linkYearEl, linkMonthEl);
   syncPeriodControls();

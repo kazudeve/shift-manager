@@ -42,7 +42,10 @@ var localStorage = {
 };
 var location = { hash: "", href: "https://example.jp/shift-manager/manager.html", pathname: "/shift-manager/manager.html", search: "" };
 var history = { replaceState() {} };
-var navigator = {};
+var navigator = {
+  canShare: function (data) { return !!(data && data.files && data.files.length); },
+  share: function (data) { globalThis.__sharedWith = data; return Promise.resolve(); }
+};
 var window = globalThis;
 window.PDFLib = {
   PDFDocument: {
@@ -99,8 +102,11 @@ const test = `
   // PDF生成（pdf-lib スタブ＋canvas スタブで最後まで通る）
   const btn = document.getElementById("make-pdf");
   await makeShiftPdf(btn);
-  assert.ok(noticeEl.textContent.indexOf("PDFを作成しました") >= 0, "PDF作成の通知: " + noticeEl.textContent);
+  assert.ok(globalThis.__sharedWith && globalThis.__sharedWith.files && globalThis.__sharedWith.files.length === 1, "PDFが共有に渡される");
+  assert.ok(noticeEl.textContent.indexOf("共有を開きました") >= 0, "PDF作成の通知: " + noticeEl.textContent);
   assert.ok(noticeEl.textContent.indexOf("店舗別3ページ＋個人別5ページ") >= 0, "ページ数: " + noticeEl.textContent);
+  // スタッフ用リンクには LINE の外部ブラウザパラメータが付く
+  assert.ok(staffLinkEl.value.indexOf("?openExternalBrowser=1#r=") >= 0, "スタッフリンク: " + staffLinkEl.value);
   // バックアップ（リンク形式）：直近3か月分の期間だけが対象になること
   const bkState = {
     stores: state.stores, roster: state.roster,

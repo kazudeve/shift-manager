@@ -357,6 +357,7 @@ document.getElementById("make-link").addEventListener("click", function () {
     return;
   }
   const url = new URL("manager.html", location.href);
+  url.search = "openExternalBrowser=1"; // LINEから開いたときにデフォルトブラウザで開くための公式パラメータ
   url.hash = "s=" + encodeData(submission);
   linkText.value = url.toString();
   const whenLabel = target.period ? periodLabel(target.period) : monthLabelText(info.ym);

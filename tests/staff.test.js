@@ -63,3 +63,5 @@ const test = `
 })();
 `;
 eval(src + test);
+// 提出リンクには LINE の外部ブラウザパラメータが付く（リンク生成はクリックハンドラ内のためソースで確認）
+assert.ok(src.indexOf("openExternalBrowser=1") >= 0, "提出リンクの外部ブラウザパラメータ");
