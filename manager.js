@@ -32,6 +32,17 @@ function hashValue(hash, key) {
   if (!hash || hash.indexOf("#" + key + "=") !== 0) return null;
   return hash.slice(key.length + 2);
 }
+function bytesToB64url(bytes) {
+  let bin = "";
+  bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlToBytes(str) {
+  let b64 = String(str).replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  const bin = atob(b64);
+  return Uint8Array.from(bin, function (c) { return c.charCodeAt(0); });
+}
 function monthToParts(ym) {
   const p = ym.split("-");
   return { y: Number(p[0]), m: Number(p[1]) };
@@ -266,6 +277,61 @@ function migrateMonthKeyedData(requests, confirmed) {
     // それ以外のキーは壊れたデータとして捨てる（読み込みで落ちないため）
   });
   return { requests: newRequests, confirmed: newConfirmed };
+}
+/* ---- バックアップ（リンク形式） ----
+   名簿・店舗と、直近3か月分の希望・確定を1本のリンク（#backup=）に詰める。
+   iPhone でもファイル保存なしでバックアップできるようにするための仕組み。 */
+// 期間IDが基準月から見て months か月以内（当月を含む）か
+function periodWithinMonths(pid, baseYm, months) {
+  const p = periodToParts(pid);
+  if (!p) return false;
+  const b = monthToParts(baseYm);
+  const diff = (b.y * 12 + b.m) - (p.y * 12 + p.m);
+  return diff >= 0 && diff < months;
+}
+function pickRecentPeriods(map, baseYm, months) {
+  const out = {};
+  Object.keys(map || {}).forEach(function (pid) {
+    if (periodWithinMonths(pid, baseYm, months)) out[pid] = map[pid];
+  });
+  return out;
+}
+function buildBackupData(st, baseYm) {
+  return {
+    app: "bar-shift-manager",
+    kind: "backup",
+    version: 4,
+    exportedAt: new Date().toISOString(),
+    stores: st.stores,
+    roster: st.roster,
+    requests: pickRecentPeriods(st.requests, baseYm, 3),
+    confirmed: pickRecentPeriods(st.confirmed, baseYm, 3)
+  };
+}
+// バックアップの符号化：gzip が使えれば "z" + gzip の base64url、無ければ "j" + 素の base64url
+async function encodeBackup(data) {
+  if (typeof CompressionStream !== "undefined") {
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify(data));
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"));
+      const buf = await new Response(stream).arrayBuffer();
+      return "z" + bytesToB64url(new Uint8Array(buf));
+    } catch (e) { /* 失敗したら素の形式にフォールバック */ }
+  }
+  return "j" + encodeData(data);
+}
+async function decodeBackup(str) {
+  if (!str) return null;
+  const head = str.charAt(0);
+  const body = str.slice(1);
+  if (head === "z") {
+    const bytes = b64urlToBytes(body);
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const buf = await new Response(stream).arrayBuffer();
+    return JSON.parse(new TextDecoder().decode(new Uint8Array(buf)));
+  }
+  if (head === "j") return decodeData(body);
+  return decodeData(str); // 接頭辞なし（素の形式）も受け付ける
 }
 /* ---- 店舗（データ）まわり ---- */
 // 初期店舗。色はスペース版で決まった割り当て（曽根＝琥珀／服部天神＝水色／庄内＝緑）
@@ -1095,6 +1161,58 @@ document.getElementById("export-json").addEventListener("click", function () {
   a.remove();
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
 });
+/* ---------- バックアップリンク ---------- */
+function applyBackup(data) {
+  state.stores = normalizeStores(data.stores);
+  state.roster = (data.roster || []).map(normalizeRosterEntry);
+  const mig = migrateMonthKeyedData(data.requests || {}, data.confirmed || {});
+  Object.keys(mig.requests).forEach(function (pid) { state.requests[pid] = mig.requests[pid]; });
+  Object.keys(mig.confirmed).forEach(function (pid) { state.confirmed[pid] = mig.confirmed[pid]; });
+  save();
+  renderAll();
+}
+document.getElementById("make-backup").addEventListener("click", async function () {
+  const btn = this;
+  btn.disabled = true;
+  try {
+    const data = buildBackupData(state, formatMonthValue(new Date()));
+    const code = await encodeBackup(data);
+    const url = location.origin + location.pathname + "#backup=" + code;
+    const urlEl = document.getElementById("backup-url");
+    urlEl.value = url;
+    document.getElementById("backup-box").hidden = false;
+    const nPeriods = Object.keys(data.requests).length;
+    let meta = "約" + url.length + "文字／名簿 " + data.roster.length + "人／対象期間 " + nPeriods + "件";
+    if (url.length > 8000) {
+      meta += "（長いので、LINEに直接貼ると途中で切れることがあります。共有ボタンからメモやメールに送るのがおすすめです）";
+    }
+    document.getElementById("backup-meta").textContent = meta;
+    const shareBtn = document.getElementById("share-backup");
+    if (typeof navigator !== "undefined" && navigator.share) shareBtn.hidden = false;
+    showNotice("バックアップリンクを作りました。");
+  } catch (e) {
+    showNotice("バックアップリンクの作成に失敗しました。");
+  } finally {
+    btn.disabled = false;
+  }
+});
+document.getElementById("copy-backup").addEventListener("click", async function () {
+  const urlEl = document.getElementById("backup-url");
+  try {
+    await navigator.clipboard.writeText(urlEl.value);
+    showNotice("バックアップリンクをコピーしました。");
+  } catch (e) {
+    urlEl.select();
+    document.execCommand("copy");
+    showNotice("バックアップリンクをコピーしました。");
+  }
+});
+document.getElementById("share-backup").addEventListener("click", async function () {
+  const url = document.getElementById("backup-url").value;
+  try {
+    await navigator.share({ title: "シフト管理バックアップ", text: "シフト管理のバックアップリンクです。マネージャー用ページで開くと復元できます。", url: url });
+  } catch (e) { /* 共有がキャンセルされた場合は何もしない */ }
+});
 document.getElementById("import-file").addEventListener("change", function () {
   const file = this.files && this.files[0];
   if (!file) return;
@@ -1149,6 +1267,26 @@ function init() {
   syncPeriodControls();
   setLinkPeriod(state.period);
   renderAll();
+  // バックアップリンク（#backup=）で開かれたら復元を確認する
+  const braw = hashValue(location.hash, "backup");
+  if (braw) {
+    history.replaceState(null, "", location.pathname + location.search);
+    decodeBackup(braw).then(function (data) {
+      if (!data || data.kind !== "backup" || !Array.isArray(data.roster)) {
+        showNotice("バックアップリンクの読み取りに失敗しました。");
+        return;
+      }
+      const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString("ja-JP") : "日時不明";
+      const storeCount = Array.isArray(data.stores) ? data.stores.length : 0;
+      if (confirm("バックアップから復元しますか？\n作成日時：" + when + "\n名簿：" + data.roster.length + "人／店舗：" + storeCount + "件\n名簿と店舗はバックアップの内容で置き換わり、期間データはバックアップ分が上書きされます。")) {
+        applyBackup(data);
+        showNotice("バックアップから復元しました。");
+      }
+    }).catch(function () {
+      showNotice("バックアップリンクの読み取りに失敗しました。");
+    });
+    return;
+  }
   // 提出リンク（#s=）で開かれたら自動取り込み
   const raw = hashValue(location.hash, "s");
   if (raw) {

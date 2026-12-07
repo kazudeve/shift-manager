@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>シフト集計・決定｜マネージャー用</title>
-<link rel="stylesheet" href="common.css?v=20261207f">
+<link rel="stylesheet" href="common.css?v=20261207g">
 </head>
 <body>
 <div class="wrap screen">
@@ -79,15 +79,27 @@
     <section class="card">
       <h2>データの書き出し／読み込み <span class="sub">正本・バックアップ</span></h2>
       <div class="btn-row" style="margin-top:0">
+        <button class="btn btn-primary" id="make-backup" type="button">バックアップリンクを作る</button>
         <button class="btn" id="export-json" type="button">JSONを書き出す</button>
         <label class="btn" style="margin:0;color:var(--text);cursor:pointer">
           JSONを読み込む
           <input type="file" id="import-file" accept=".json,application/json" hidden>
         </label>
       </div>
+      <div id="backup-box" hidden>
+        <label for="backup-url">バックアップリンク（このリンクを開くと復元できます）</label>
+        <input type="text" id="backup-url" readonly>
+        <div class="btn-row">
+          <button class="btn" id="copy-backup" type="button">リンクをコピー</button>
+          <button class="btn" id="share-backup" type="button" hidden>共有する</button>
+        </div>
+        <p class="hint" id="backup-meta"></p>
+      </div>
       <p class="hint">
-        店舗リスト・名簿（所属店舗つき）・取り込んだ希望・店舗別の確定状態をまとめて保存します。
-        端末を変えるときや、バックアップに使ってください。
+        バックアップリンクには、店舗リスト・名簿（所属店舗つき）と、直近3か月分の希望・確定が入っています。
+        リンクをメモアプリや自分の LINE Keep・メールに保存しておけば、iPhone でもファイルなしでバックアップできます。
+        全期間分を保存したいときは JSON 書き出しを使ってください（こちらが正本です）。
+        端末を変えるときは、バックアップリンクを開くか、JSON を読み込んでください。
       </p>
       <button class="btn btn-danger" id="clear-all" type="button" style="margin-top:6px">この端末のデータをすべて消す</button>
     </section>
@@ -149,6 +161,6 @@
   <p class="foot"><a href="index.html">← 入口ページへ</a></p>
 </div>
 
-<script src="manager.js?v=20261207f"></script>
+<script src="manager.js?v=20261207g"></script>
 </body>
 </html>

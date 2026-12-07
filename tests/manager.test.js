@@ -101,6 +101,23 @@ const test = `
   await makeShiftPdf(btn);
   assert.ok(noticeEl.textContent.indexOf("PDFを作成しました") >= 0, "PDF作成の通知: " + noticeEl.textContent);
   assert.ok(noticeEl.textContent.indexOf("店舗別3ページ＋個人別5ページ") >= 0, "ページ数: " + noticeEl.textContent);
+  // バックアップ（リンク形式）：直近3か月分の期間だけが対象になること
+  const bkState = {
+    stores: state.stores, roster: state.roster,
+    requests: { "2026-09-2": { p1: {} }, "2026-10-1": { p1: {} }, "2026-11-2": { p1: {} }, "2026-12-1": { p1: {} }, "2027-01-1": { p1: {} } },
+    confirmed: { "2026-09-1": { p1: {} }, "2026-12-2": { p1: {} } }
+  };
+  const bk = buildBackupData(bkState, "2026-12");
+  assert.deepStrictEqual(Object.keys(bk.requests).sort(), ["2026-10-1", "2026-11-2", "2026-12-1"], "バックアップ対象の期間（希望）");
+  assert.deepStrictEqual(Object.keys(bk.confirmed), ["2026-12-2"], "バックアップ対象の期間（確定）");
+  assert.strictEqual(bk.kind, "backup");
+  assert.strictEqual(bk.roster.length, bkState.roster.length, "名簿は全員分");
+  // 符号化→復号の往復（gzip が使える環境では z、無ければ j）
+  const code = await encodeBackup(bk);
+  assert.ok(code.charAt(0) === "z" || code.charAt(0) === "j", "接頭辞: " + code.charAt(0));
+  const back = await decodeBackup(code);
+  assert.strictEqual(back.kind, "backup");
+  assert.deepStrictEqual(Object.keys(back.requests).sort(), ["2026-10-1", "2026-11-2", "2026-12-1"], "往復後の期間");
   console.log("MANAGER_TEST_OK");
 })().catch(function (e) { console.error("FAIL", e); process.exit(1); });
 `;
