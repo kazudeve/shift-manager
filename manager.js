@@ -6,7 +6,8 @@
    - 単位は半月（期間）：前半＝1日〜15日／後半＝16日〜末日。期間IDは "2027-01-1" の形
    - 希望（○△✕）は人単位で共通（アプリ1から提出リンクで取り込む）
    - 名簿は全体で1つ。各スタッフに所属店舗（複数可）の属性を持つ
-   - 確定シフトは店舗ごとに入れる。「全体」ではタップで確定店舗が循環する
+   - 確定シフトは全体グリッドで入れる。タップで確定店舗が循環し、マスが店舗の色に染まる
+   - 共有は「シフト表のPDFを作る」ボタンで、店舗別＋個人別を1つのPDFにまとめて生成する
    - 名簿・希望・確定・店舗は localStorage に自動保存される
    - 旧形式（月単位・店舗リストなし）の保存データ・書き出しJSON・提出は
      読み込み時に期間／店舗へ自動変換する
@@ -399,14 +400,9 @@ const linkHalfSelect = document.getElementById("link-half-select");
 const monthInput = document.getElementById("month-input");
 const halfSelect = document.getElementById("half-select");
 const unsubmittedEl = document.getElementById("unsubmitted");
-const tabsEl = document.getElementById("store-tabs");
-const gridEl = document.getElementById("grid");
 const gridAllEl = document.getElementById("grid-all");
-const gridEmptyEl = document.getElementById("grid-empty");
-const dupNoteEl = document.getElementById("dup-note");
 const dupNoteAllEl = document.getElementById("dup-note-all");
 const allTotalsEl = document.getElementById("all-totals");
-const printArea = document.getElementById("print-area");
 
 function defaultState() {
   const stores = defaultStores();
@@ -422,7 +418,6 @@ function defaultState() {
     requests: {},
     confirmed: {},
     period: nextPeriodValue(),
-    tab: stores[0].name,
     uiTab: "grid"
   };
 }
@@ -441,8 +436,6 @@ function loadState() {
       let period = d.period;
       if (isValidPeriod(s.period)) period = s.period;
       else if (typeof s.month === "string" && /^\d{4}-\d{2}$/.test(s.month)) period = s.month + "-1";
-      let tab = s.tab || names[0];
-      if (tab !== "全体" && names.indexOf(tab) < 0) tab = names[0] || "全体";
       const uiTab = MAIN_TABS.some(function (t) { return t[0] === s.uiTab; }) ? s.uiTab : "grid";
       return {
         stores: stores,
@@ -450,7 +443,6 @@ function loadState() {
         requests: mig.requests,
         confirmed: mig.confirmed,
         period: period,
-        tab: tab,
         uiTab: uiTab
       };
     }
@@ -538,7 +530,6 @@ function renderStores() {
       }
       renameStoreInData({ roster: state.roster, confirmed: state.confirmed }, oldName, newName);
       store.name = newName;
-      if (state.tab === oldName) state.tab = newName;
       save();
       renderAll();
       showNotice("店舗名を「" + oldName + "」から「" + newName + "」に変更しました。");
@@ -556,7 +547,6 @@ function renderStores() {
       const deleted = store.name;
       removeStoreFromData({ roster: state.roster, confirmed: state.confirmed }, deleted);
       state.stores = state.stores.filter(function (s) { return s.name !== deleted; });
-      if (state.tab === deleted) state.tab = "全体";
       save();
       renderAll();
       showNotice(deleted + " を削除しました。");
@@ -751,53 +741,11 @@ function renderUnsubmitted() {
   }
 }
 
-/* ---------- 店舗タブ（集計内） ---------- */
-function renderTabs() {
-  tabsEl.innerHTML = "";
-  storeNameList().concat(["全体"]).forEach(function (t) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "tab" + (state.tab === t ? " active" : "");
-    if (t !== "全体") {
-      const dot = document.createElement("span");
-      dot.className = "chip-sm";
-      dot.style.background = colorOf(t);
-      btn.appendChild(dot);
-      btn.appendChild(document.createTextNode(" "));
-    }
-    btn.appendChild(document.createTextNode(t));
-    btn.addEventListener("click", function () {
-      state.tab = t;
-      save();
-      renderTabs();
-      renderGrids();
-    });
-    tabsEl.appendChild(btn);
-  });
-  document.getElementById("store-view").hidden = state.tab === "全体";
-  document.getElementById("all-view").hidden = state.tab !== "全体";
-}
-
 /* ---------- 集計グリッド ---------- */
 function markSpan(mark) {
   if (!mark) return "";
   const cls = mark === "○" ? "o" : mark === "△" ? "t" : "x";
   return "<span class=\"" + cls + "\">" + mark + "</span>";
-}
-// その店舗の行に出す人：所属している名簿メンバー＋その店舗で確定済みの人
-function peopleForStore(store, period) {
-  const names = storeNameList();
-  const list = [];
-  state.roster.forEach(function (r) {
-    if (r.stores.indexOf(store) >= 0) list.push(r.name);
-  });
-  const range = periodRange(period);
-  for (let day = range.start; day <= range.end; day++) {
-    getDayAssignments(state.confirmed, names, period, day)[store].forEach(function (n) {
-      if (list.indexOf(n) < 0) list.push(n);
-    });
-  }
-  return list;
 }
 // 全体グリッドの行に出す人：名簿＋その期間に希望を出した人＋確定が入っている人
 function peopleForAll(period) {
@@ -824,58 +772,6 @@ function dupText() {
   }).join("／");
 }
 
-function renderStoreGrid() {
-  const store = state.tab;
-  const period = state.period;
-  const names = storeNameList();
-  const range = periodRange(period);
-  const people = peopleForStore(store, period);
-  const dups = findPeriodDuplicates(state.confirmed, names, period);
-  const dupKeys = {};
-  dups.forEach(function (d) { dupKeys[d.name + "|" + d.day] = true; });
-
-  let html = "<thead><tr><th class=\"name\">名前</th>";
-  for (let day = range.start; day <= range.end; day++) {
-    const wd = weekdayOf(period, day);
-    html += "<th class=\"" + (wd === 0 ? "sun" : wd === 6 ? "sat" : "") + "\">" + day + "<br>" + WEEKDAYS[wd] + "</th>";
-  }
-  html += "</tr></thead><tbody>";
-  people.forEach(function (name) {
-    const req = requestOf(name, period);
-    html += "<tr><td class=\"name\">" + escapeHtml(name) +
-      (findEntry(name) ? "" : "<span class=\"badge\">名簿なし</span>") + "</td>";
-    for (let day = range.start; day <= range.end; day++) {
-      const assigns = getDayAssignments(state.confirmed, names, period, day);
-      const confirmedHere = assigns[store].indexOf(name) >= 0;
-      const mark = req ? (req.marks[String(day)] || "") : "";
-      const cls = (confirmedHere ? "confirmed" : "") + (confirmedHere && dupKeys[name + "|" + day] ? " dup" : "");
-      html += "<td data-name=\"" + escapeHtml(name) + "\" data-day=\"" + day + "\"" +
-        (cls ? " class=\"" + cls.trim() + "\"" : "") +
-        (confirmedHere ? " style=\"background:" + colorOf(store) + "\"" : "") + ">" + markSpan(mark) + "</td>";
-    }
-    html += "</tr>";
-  });
-  html += "</tbody><tfoot><tr><td class=\"name\">確定人数</td>";
-  for (let day = range.start; day <= range.end; day++) {
-    const assigns = getDayAssignments(state.confirmed, names, period, day);
-    html += "<td>" + (assigns[store].length || "") + "</td>";
-  }
-  html += "</tr></tfoot>";
-  gridEl.innerHTML = html;
-  gridEmptyEl.textContent = people.length ? "" :
-    "この店舗に所属するスタッフがまだいません。名簿タブで所属店舗にチェックを入れてください。";
-  dupNoteEl.textContent = dupText();
-}
-
-gridEl.addEventListener("click", function (ev) {
-  const td = ev.target.closest("td[data-name]");
-  if (!td) return;
-  const name = td.getAttribute("data-name");
-  const day = td.getAttribute("data-day");
-  toggleAssignment(state.confirmed, storeNameList(), state.period, day, state.tab, name);
-  save();
-  renderGrids();
-});
 
 function renderAllGrid() {
   const period = state.period;
@@ -953,10 +849,7 @@ gridAllEl.addEventListener("click", function (ev) {
 });
 
 function renderGrids() {
-  if (state.tab === "全体") renderAllGrid();
-  else renderStoreGrid();
-  // 全体ビューの警告も常に最新にしておく
-  if (state.tab !== "全体") dupNoteAllEl.textContent = dupText();
+  renderAllGrid();
 }
 
 /* ---------- 表示期間の切り替え ---------- */
@@ -983,90 +876,170 @@ halfSelect.addEventListener("change", onDisplayPeriodChange);
 linkMonthInput.addEventListener("change", renderStaffLink);
 linkHalfSelect.addEventListener("change", renderStaffLink);
 
-/* ---------- 印刷 ---------- */
-// 月曜始まりの週グリッド（期間の日だけマスに中身が入る。期間外は空白マス）
-function buildCalendarTableHtml(period, cellFn) {
+/* ---------- シフト表PDF（店舗別＋個人別を1ファイルにまとめて生成） ---------- */
+// 月曜始まりの週グリッド（期間の日だけが対象。期間外・存在しない日は null）
+function periodCalendarWeeks(period) {
   const ym = periodToMonth(period);
   const range = periodRange(period);
-  const weeks = calendarWeeks(ym);
-  let html = "<table class=\"cal\"><thead><tr>";
-  ["月", "火", "水", "木", "金", "土", "日"].forEach(function (w) {
-    html += "<th>" + w + "</th>";
-  });
-  html += "</tr></thead><tbody>";
-  weeks.forEach(function (week) {
-    const has = week.some(function (d) { return d !== null && d >= range.start && d <= range.end; });
-    if (!has) return; // 期間の日が1日もない週は出さない
-    html += "<tr>";
-    week.forEach(function (d) {
-      if (d === null || d < range.start || d > range.end) {
-        html += "<td class=\"off\"></td>";
-      } else {
-        html += "<td><div class=\"d\">" + d + "</div>" + cellFn(d) + "</td>";
-      }
+  return calendarWeeks(ym).filter(function (week) {
+    return week.some(function (d) { return d !== null && d >= range.start && d <= range.end; });
+  }).map(function (week) {
+    return week.map(function (d) {
+      return (d !== null && d >= range.start && d <= range.end) ? d : null;
     });
-    html += "</tr>";
   });
-  html += "</tbody></table>";
-  return html;
 }
-document.getElementById("print-stores").addEventListener("click", function () {
-  const period = state.period;
-  const names = storeNameList();
-  let html = "<h1>店舗別シフト表（" + periodLabel(period) + "）</h1>" +
-    "<p>各日のマスに、その店舗で確定した人の名前が入っています。</p>";
-  const dups = findPeriodDuplicates(state.confirmed, names, period);
-  if (dups.length) {
-    html += "<p>⚠ 重複：" + dups.map(function (d) {
-      return d.day + "日 " + escapeHtml(d.name) + "（" + d.stores.join("・") + "）";
-    }).join("／") + "</p>";
+// pdf-lib を CDN から読み込む（初回だけ）。PDF作成にはネット接続が必要
+let pdfLibPromise = null;
+function loadPdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  if (!pdfLibPromise) {
+    pdfLibPromise = new Promise(function (resolve, reject) {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+      s.onload = function () { resolve(window.PDFLib); };
+      s.onerror = function () { pdfLibPromise = null; reject(new Error("pdf-lib load failed")); };
+      document.head.appendChild(s);
+    });
   }
-  state.stores.forEach(function (store) {
-    html += "<h2 style=\"color:" + store.color + "\">" + escapeHtml(store.name) + "</h2>" +
-      buildCalendarTableHtml(period, function (day) {
-        const assigns = getDayAssignments(state.confirmed, names, period, day);
-        return assigns[store.name].map(function (n) {
-          return "<div class=\"nm\" style=\"color:" + store.color + "\">" + escapeHtml(n) + "</div>";
-        }).join("");
-      });
+  return pdfLibPromise;
+}
+// カレンダー1ページ分を canvas に描く（A4横・壁掛けカレンダー形式）
+// cellLines(day) はその日のマスに入れる行 [{ text, color }] を返す
+function drawCalendarPage(title, titleColor, sub, period, cellLines) {
+  const W = 2340, H = 1654; // A4横 200dpi 相当
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  const M = 90; // 余白
+  ctx.textBaseline = "top";
+  ctx.fillStyle = titleColor || "#16233f";
+  ctx.font = "700 62px sans-serif";
+  ctx.fillText(title, M, 52, W - M * 2);
+  ctx.fillStyle = "#5a6a86";
+  ctx.font = "400 38px sans-serif";
+  ctx.fillText(sub, M, 134, W - M * 2);
+  const weeks = periodCalendarWeeks(period);
+  const gridTop = 226;
+  const headH = 58;
+  const colW = (W - M * 2) / 7;
+  const rowH = Math.min(430, (H - gridTop - headH - 56) / weeks.length);
+  const labels = ["月", "火", "水", "木", "金", "土", "日"];
+  ctx.font = "700 38px sans-serif";
+  labels.forEach(function (w, i) {
+    ctx.fillStyle = i === 5 ? "#3a6bc9" : i === 6 ? "#d2544e" : "#16233f";
+    ctx.fillText(w, M + i * colW + 16, gridTop);
   });
-  printArea.innerHTML = html;
-  window.print();
-});
-document.getElementById("print-personal").addEventListener("click", function () {
+  weeks.forEach(function (week, wi) {
+    const y = gridTop + headH + wi * rowH;
+    week.forEach(function (day, di) {
+      const x = M + di * colW;
+      if (day === null) {
+        ctx.fillStyle = "#f1f3f7";
+        ctx.fillRect(x, y, colW, rowH);
+      }
+      ctx.strokeStyle = "#9aa7bd";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, colW, rowH);
+      if (day === null) return;
+      const wd = (di + 1) % 7; // 月曜始まりの列→曜日番号（0=日）
+      ctx.font = "700 40px sans-serif";
+      ctx.fillStyle = wd === 0 ? "#d2544e" : wd === 6 ? "#3a6bc9" : "#16233f";
+      ctx.fillText(String(day), x + 14, y + 10);
+      const lines = cellLines(day) || [];
+      ctx.font = "700 44px sans-serif";
+      lines.slice(0, 5).forEach(function (ln, li) {
+        ctx.fillStyle = ln.color || "#16233f";
+        ctx.fillText(ln.text, x + 14, y + 64 + li * 56, colW - 24);
+      });
+    });
+  });
+  return canvas;
+}
+function canvasToJpegBytes(canvas) {
+  return new Promise(function (resolve, reject) {
+    canvas.toBlob(function (blob) {
+      if (!blob) { reject(new Error("canvas toBlob failed")); return; }
+      blob.arrayBuffer().then(function (buf) { resolve(new Uint8Array(buf)); }, reject);
+    }, "image/jpeg", 0.88);
+  });
+}
+async function makeShiftPdf(btn) {
   const period = state.period;
   const names = storeNameList();
   const range = periodRange(period);
-  let html = "<h1>個人別シフト（" + periodLabel(period) + "）</h1><p>各日のマスに、確定した店舗名が店舗の色で入っています。</p>";
-  const people = rosterNames();
-  // 名簿外で確定が入っている人も拾う
-  for (let day = range.start; day <= range.end; day++) {
-    const assigns = getDayAssignments(state.confirmed, names, period, day);
-    names.forEach(function (s) {
-      assigns[s].forEach(function (n) { if (people.indexOf(n) < 0) people.push(n); });
-    });
-  }
-  people.forEach(function (name) {
-    let count = 0;
-    for (let day = range.start; day <= range.end; day++) {
-      const assigns = getDayAssignments(state.confirmed, names, period, day);
-      names.forEach(function (s) { if (assigns[s].indexOf(name) >= 0) count++; });
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "PDFを作成中…";
+  try {
+    const PDFLib = await loadPdfLib();
+    const doc = await PDFLib.PDFDocument.create();
+    const pageW = 841.89, pageH = 595.28; // A4横（pt）
+    async function addPage(canvas) {
+      const bytes = await canvasToJpegBytes(canvas);
+      const img = await doc.embedJpg(bytes);
+      const page = doc.addPage([pageW, pageH]);
+      page.drawImage(img, { x: 0, y: 0, width: pageW, height: pageH });
     }
-    const entry = findEntry(name);
-    const storesLabel = entry && entry.stores.length ? "所属：" + entry.stores.join("・") : "所属：なし";
-    html += "<div class=\"person\"><h2>" + escapeHtml(name) + "（" + storesLabel + "）</h2>" +
-      buildCalendarTableHtml(period, function (day) {
+    // 店舗別ページ（店舗ごとに1ページ。マスには確定した人の名前）
+    const dups = findPeriodDuplicates(state.confirmed, names, period);
+    const dupNote = dups.length ? "　⚠ 重複：" + dups.map(function (d) {
+      return d.day + "日 " + d.name + "（" + d.stores.join("・") + "）";
+    }).join("／") : "";
+    for (let i = 0; i < state.stores.length; i++) {
+      const store = state.stores[i];
+      const canvas = drawCalendarPage(
+        store.name + "　シフト表", store.color,
+        periodLabel(period) + (i === 0 ? dupNote : ""),
+        period,
+        function (day) {
+          const assigns = getDayAssignments(state.confirmed, names, period, day);
+          return assigns[store.name].map(function (n) { return { text: n, color: "#16233f" }; });
+        });
+      await addPage(canvas);
+    }
+    // 個人別ページ（1人1ページ。マスには確定した店舗名だけを店舗の色で。希望マークは入れない）
+    const people = peopleForAll(period);
+    for (let i = 0; i < people.length; i++) {
+      const name = people[i];
+      let count = 0;
+      for (let day = range.start; day <= range.end; day++) {
         const assigns = getDayAssignments(state.confirmed, names, period, day);
-        return names.filter(function (s) { return assigns[s].indexOf(name) >= 0; })
-          .map(function (s) {
-            return "<div class=\"nm\" style=\"color:" + colorOf(s) + "\">" + escapeHtml(s) + "</div>";
-          }).join("");
-      }) +
-      "<p>確定 " + count + " 回</p></div>";
-  });
-  printArea.innerHTML = html;
-  window.print();
-});
+        names.forEach(function (s) { if (assigns[s].indexOf(name) >= 0) count++; });
+      }
+      const entry = findEntry(name);
+      const storesLabel = entry && entry.stores.length ? "所属：" + entry.stores.join("・") : "所属：なし";
+      const canvas = drawCalendarPage(
+        name, "#16233f",
+        periodLabel(period) + "　" + storesLabel + "　確定 " + count + " 回",
+        period,
+        function (day) {
+          const assigns = getDayAssignments(state.confirmed, names, period, day);
+          return names.filter(function (s) { return assigns[s].indexOf(name) >= 0; })
+            .map(function (s) { return { text: s, color: colorOf(s) }; });
+        });
+      await addPage(canvas);
+    }
+    const pdfBytes = await doc.save();
+    const blob = new Blob([pdfBytes], { type: "application/pdf" });
+    const p = periodToParts(period);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "シフト表_" + periodToMonth(period) + "-" + (p.half === 1 ? "前半" : "後半") + ".pdf";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    showNotice("シフト表のPDFを作成しました（店舗別" + state.stores.length + "ページ＋個人別" + people.length + "ページ）。");
+  } catch (e) {
+    showNotice("PDFを作成できませんでした。ネット接続を確認してもう一度試してください。");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
+}
+document.getElementById("make-pdf").addEventListener("click", function () { makeShiftPdf(this); });
 
 /* ---------- 書き出し／読み込み／初期化 ---------- */
 document.getElementById("export-json").addEventListener("click", function () {
@@ -1104,8 +1077,6 @@ document.getElementById("import-file").addEventListener("change", function () {
       const mig = migrateMonthKeyedData(data.requests || {}, data.confirmed || {});
       state.requests = mig.requests;
       state.confirmed = mig.confirmed;
-      const names = storeNameList();
-      if (state.tab !== "全体" && names.indexOf(state.tab) < 0) state.tab = names[0] || "全体";
       save();
       renderAll();
       showNotice("JSONを読み込みました。");
@@ -1136,7 +1107,6 @@ function renderAll() {
   renderStores();
   renderRoster();
   renderStaffLink();
-  renderTabs();
   renderUnsubmitted();
   renderGrids();
 }

@@ -13,7 +13,7 @@
     <h1>シフトの集計と決定</h1>
     <p class="lead">
       店舗は「店舗管理」タブで追加・名前変更・削除ができます（初期は曽根／服部天神／庄内）。
-      希望（○△✕）は人単位で共通、確定は店舗ごとに入れます。
+      希望（○△✕）は人単位で共通、確定は下の全体グリッドでセルをタップして入れます（タップのたびに店舗が切り替わります）。
       単位は半月（前半＝1日〜15日／後半＝16日〜末日）です。
       作業内容はこの端末に自動保存されます。
     </p>
@@ -52,41 +52,27 @@
 
     <section class="card">
       <h2>希望の集計とシフト決定</h2>
-      <div class="tabs" id="store-tabs"></div>
-      <div id="store-view">
-        <div class="legend">
-          <b class="o">○</b>＝出られる　<b class="t">△</b>＝できれば　<b class="x">✕</b>＝出られない<br>
-          セルをタップすると、その店舗のその日の「確定」に入る／外れます（確定したセルは店舗の色になります）。
-          同じ人を同じ日に2店舗へ入れると重複の警告が出ます。一番下の行は日ごとの確定人数です。
-        </div>
-        <div class="table-scroll">
-          <table class="grid" id="grid"></table>
-        </div>
-        <p class="hint dup-note" id="dup-note"></p>
-        <p class="hint" id="grid-empty"></p>
+      <div class="legend">
+        <b class="o">○</b>＝出られる　<b class="t">△</b>＝できれば　<b class="x">✕</b>＝出られない<br>
+        セルをタップすると、その人のその日の確定店舗が
+        未確定 → 店舗（店舗管理タブの並び順）→ 未確定 と切り替わります。
+        確定したマスは店舗の色に染まり、希望マークの下に店舗名も店舗の色で表示されます。
+        所属店舗にチェックが入っている人は、その所属店舗の中だけで切り替わります。
+        一番下の行は日ごとの確定人数の合計です。
       </div>
-      <div id="all-view" hidden>
-        <div class="legend">
-          全員×全日を俯瞰できます。セルをタップすると、その人のその日の確定店舗が
-          未確定 → 店舗（店舗管理タブの並び順）→ 未確定 と切り替わります。
-          希望マークの下に、確定した店舗名が店舗の色で表示されます。
-          所属店舗にチェックが入っている人は、その所属店舗の中だけで切り替わります。
-        </div>
-        <div class="table-scroll">
-          <table class="grid" id="grid-all"></table>
-        </div>
-        <p class="hint" id="all-totals"></p>
-        <p class="hint dup-note" id="dup-note-all"></p>
+      <div class="table-scroll">
+        <table class="grid" id="grid-all"></table>
       </div>
+      <p class="hint" id="all-totals"></p>
+      <p class="hint dup-note" id="dup-note-all"></p>
     </section>
 
     <section class="card">
-      <h2>印刷（PDFにする）</h2>
+      <h2>シフト表のPDF</h2>
       <div class="btn-row" style="margin-top:0">
-        <button class="btn" id="print-stores" type="button">店舗別シフト表を印刷</button>
-        <button class="btn" id="print-personal" type="button">個人別を印刷</button>
+        <button class="btn btn-primary" id="make-pdf" type="button">シフト表のPDFを作る</button>
       </div>
-      <p class="hint">印刷画面で「PDFに保存」を選ぶと PDF ファイルになります。それを LINE で共有してください。個人別は店舗名（店舗の色つき）で出ます。</p>
+      <p class="hint">店舗別（店舗ごとに1ページ）と個人別（1人1ページ）が、1つのPDFファイルにまとまって出ます。できたファイルを LINE で共有してください。PDFの作成にはネット接続が必要です。</p>
     </section>
 
     <section class="card">
@@ -127,10 +113,10 @@
         <button class="btn" id="add-store" type="button">追加</button>
       </div>
       <p class="hint">
-        店舗を追加すると、名簿の「所属店舗」チェックボックスや集計の店舗タブに自動で増えます。
+        店舗を追加すると、名簿の「所属店舗」チェックボックスや集計グリッドのタップ循環に自動で増えます。
         新しい店舗の色はパレットから順に割り当てられます。
         店舗を削除すると、名簿の所属チェックと、その店舗の確定シフトもすべて外れます。
-        名前変更は名簿・確定・印刷の表示にもそのまま反映されます。
+        名前変更は名簿・確定・PDFの表示にもそのまま反映されます。
       </p>
     </section>
   </div>
@@ -160,8 +146,6 @@
 
   <p class="foot"><a href="index.html">← 入口ページへ</a></p>
 </div>
-
-<div id="print-area"></div>
 
 <script src="manager.js"></script>
 </body>

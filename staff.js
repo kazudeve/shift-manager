@@ -194,6 +194,7 @@ function viewInfo() {
   }
   const pid = ym + "-" + halfSelect.value;
   const r = periodRange(pid);
+  if (!r) return null;
   return { ym: ym, start: r.start, end: r.end, key: pid };
 }
 
