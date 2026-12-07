@@ -1,6 +1,6 @@
 "use strict";
 /* ============================================================
-   店長用アプリ（モック）店舗データ対応
+   マネージャー用アプリ（店舗データ対応）
    - 店舗は固定ではなくデータ（追加・名前変更・削除可）。初期は曽根／服部天神／庄内
    - 画面はタブ構成：店舗／名簿／募集リンク／集計・確定
    - 単位は半月（期間）：前半＝1日〜15日／後半＝16日〜末日。期間IDは "2027-01-1" の形
@@ -1077,7 +1077,7 @@ document.getElementById("make-pdf").addEventListener("click", function () { make
 /* ---------- 書き出し／読み込み／初期化 ---------- */
 document.getElementById("export-json").addEventListener("click", function () {
   const data = {
-    app: "bar-shift-mock",
+    app: "bar-shift-manager",
     version: 4,
     exportedAt: new Date().toISOString(),
     stores: state.stores,
