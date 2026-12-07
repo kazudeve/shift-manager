@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シフト管理モック｜入口</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">SHIFT MOCK</p>
+    <h1>バーのシフト管理（モック）</h1>
+    <p class="lead">
+      これは動作確認用の試作品です。サーバーは使わず、データは「リンク」と
+      端末内保存（localStorage）だけでやり取りします。
+    </p>
+  </header>
+
+  <a class="link-card" href="staff.html">
+    <div class="t">スタッフ用：シフト希望の提出 →</div>
+    <div class="d">名前を選んで、対象期間（半月）の出られる日に ○△✕ を付け、提出リンクを作って店長に送ります。</div>
+  </a>
+
+  <a class="link-card" href="manager.html">
+    <div class="t">店長用：集計とシフト決定 →</div>
+    <div class="d">店舗の追加・変更ができる名簿管理、提出リンクの取り込み、全員の希望一覧、店舗ごとの確定シフト決定、印刷（PDF化）を行います。</div>
+  </a>
+
+  <section class="card">
+    <h2>使い方の流れ</h2>
+    <p class="hint" style="margin-top:0">
+      1. 店長が「店長用」で名簿（所属店舗つき）と対象期間（前半／後半）を確認し、半月ごとにスタッフ用リンクを発行して LINE 等で配る<br>
+      2. スタッフはリンクを開き、名前を選んでカレンダーに ○△✕ を付ける（希望は人単位で共通）<br>
+      3. スタッフが「提出リンク」を作って店長に送る<br>
+      4. 店長はリンクを開く（または貼り付ける）と自動で取り込まれ、店舗ごとに確定シフトを決める<br>
+      5. 確定したら印刷ボタンから店舗別シフト表・個人別表を PDF にして共有する
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>このモックについて</h2>
+    <p class="hint" style="margin-top:0">
+      ・データは端末のブラウザ内に保存されます。別の端末・別のブラウザでは引き継がれません<br>
+      ・店長データは JSON ファイルへの書き出しが正本（バックアップ）です<br>
+      ・PDF は印刷画面から「PDFに保存」で作ります<br>
+      ・詳しい仕様は README.md を見てください
+    </p>
+  </section>
+</div>
+</body>
+</html>

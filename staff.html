@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シフト希望の提出｜スタッフ用（モック）</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">STAFF / スタッフ用</p>
+    <h1>シフト希望の提出</h1>
+    <p class="lead">名前を選んで、対象期間の出られる日をタップしてください。最後に「提出リンク」を作って店長に送ります。</p>
+  </header>
+
+  <div id="notice" class="notice"></div>
+
+  <section class="card">
+    <label>あなたの名前
+      <select id="name-select"></select>
+    </label>
+    <label>対象の月
+      <input type="month" id="month-input">
+    </label>
+    <span id="month-badge" class="badge month" hidden></span>
+    <p class="hint" id="roster-note"></p>
+  </section>
+
+  <section class="card">
+    <div class="legend">
+      セルをタップするたびに切り替わります：未入力 → <b class="o">○</b> → <b class="t">△</b> → <b class="x">✕</b> → 未入力<br>
+      ○＝出られる　△＝できれば出られる　✕＝出られない
+    </div>
+    <div class="cal-week" id="cal-week"></div>
+    <div class="cal" id="calendar"></div>
+    <p class="hint" id="cal-summary"></p>
+  </section>
+
+  <section class="card">
+    <button id="make-link" class="btn btn-primary" type="button">提出リンクを作る</button>
+    <div id="result" hidden>
+      <label style="margin-top:14px">提出リンク
+        <textarea id="link-text" readonly rows="3"></textarea>
+      </label>
+      <div class="btn-row">
+        <button id="copy-btn" class="btn" type="button">リンクをコピー</button>
+        <a id="line-btn" class="btn btn-line" href="#" target="_blank" rel="noopener">LINEで送る</a>
+      </div>
+      <p class="hint">このリンクの中に、あなたの希望データが入っています。店長に送ってください。</p>
+    </div>
+  </section>
+
+  <p class="foot"><a href="index.html">← 入口ページへ</a></p>
+</div>
+<script src="staff.js"></script>
+</body>
+</html>
