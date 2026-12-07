@@ -46,6 +46,8 @@ var navigator = {
   canShare: function (data) { return !!(data && data.files && data.files.length); },
   share: function (data) { globalThis.__sharedWith = data; return Promise.resolve(); }
 };
+globalThis.__pdfWin = { location: {}, close: function () { this.closed = true; } };
+globalThis.open = function () { return globalThis.__pdfWin; };
 var window = globalThis;
 window.PDFLib = {
   PDFDocument: {
@@ -102,8 +104,9 @@ const test = `
   // PDF生成（pdf-lib スタブ＋canvas スタブで最後まで通る）
   const btn = document.getElementById("make-pdf");
   await makeShiftPdf(btn);
-  assert.ok(globalThis.__sharedWith && globalThis.__sharedWith.files && globalThis.__sharedWith.files.length === 1, "PDFが共有に渡される");
-  assert.ok(noticeEl.textContent.indexOf("共有を開きました") >= 0, "PDF作成の通知: " + noticeEl.textContent);
+  // Trip-Planner方式：完成したPDFは新しいタブで開かれる
+  assert.strictEqual(globalThis.__pdfWin.location.href, "blob:fake", "PDFが新しいタブで開く");
+  assert.ok(noticeEl.textContent.indexOf("開きました") >= 0, "PDF作成の通知: " + noticeEl.textContent);
   assert.ok(noticeEl.textContent.indexOf("店舗別3ページ＋個人別5ページ") >= 0, "ページ数: " + noticeEl.textContent);
   // スタッフ用リンクには LINE の外部ブラウザパラメータが付く
   assert.ok(staffLinkEl.value.indexOf("?openExternalBrowser=1#r=") >= 0, "スタッフリンク: " + staffLinkEl.value);

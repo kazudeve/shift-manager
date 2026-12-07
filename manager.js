@@ -1067,6 +1067,10 @@ function canvasToJpegBytes(canvas) {
   });
 }
 async function makeShiftPdf(btn) {
+  // Trip-Planner方式：完成したPDFを新しいタブで開く。タブはクリック直後（作成前）に
+  // 開いておかないとポップアップ扱いでブロックされるため、最初に空タブを確保する
+  let pdfWin = null;
+  try { pdfWin = window.open("", "_blank"); } catch (e) { pdfWin = null; }
   const period = state.period;
   const names = storeNameList();
   const range = periodRange(period);
@@ -1127,36 +1131,31 @@ async function makeShiftPdf(btn) {
     const p = periodToParts(period);
     const fileName = "シフト表_" + periodToMonth(period) + "-" + (p.half === 1 ? "前半" : "後半") + ".pdf";
     const counts = "店舗別" + state.stores.length + "ページ＋個人別" + people.length + "ページ";
-    // 作ったらまず共有シートを開く（対応ブラウザのみ）。ダメならダウンロードに切り替える
+    // 「PDFを共有する」ボタン用に保持（共有シート対応ブラウザのみボタン表示）
     lastPdfFile = null;
-    let shareState = "unsupported";
-    const file = new File([blob], fileName, { type: "application/pdf" });
-    if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [file] })) {
-      lastPdfFile = file;
-      try {
-        await navigator.share({ files: [file], title: fileName });
-        shareState = "shared";
-      } catch (e) {
-        shareState = (e && e.name === "AbortError") ? "cancelled" : "failed";
-      }
-    }
+    try {
+      const f = new File([blob], fileName, { type: "application/pdf" });
+      if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [f] })) lastPdfFile = f;
+    } catch (e) { lastPdfFile = null; }
     const sharePdfBtn = document.getElementById("share-pdf");
     if (sharePdfBtn) sharePdfBtn.hidden = !lastPdfFile;
-    if (shareState === "shared") {
-      showNotice("シフト表のPDFを作成して、共有を開きました（" + counts + "）。");
-    } else if (shareState === "cancelled") {
-      showNotice("シフト表のPDFを作成しました（" + counts + "）。共有はキャンセルされました。「PDFを共有する」ボタンから送れます。");
+    // Trip-Planner方式：完成したPDFを新しいタブで開き、共有は開いたPDFのメニュー（…）から行う
+    const blobUrl = URL.createObjectURL(blob);
+    if (pdfWin) {
+      pdfWin.location.href = blobUrl;
+      showNotice("シフト表のPDFを作成して開きました（" + counts + "）。共有するときは、開いたPDFのメニュー（…）から「共有」を選んでください。");
     } else {
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
+      a.href = blobUrl;
       a.download = fileName;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-      showNotice("シフト表のPDFを作成しました（" + counts + "）。" + (lastPdfFile ? "「PDFを共有する」ボタンからも共有できます。" : ""));
+      setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 4000);
+      showNotice("シフト表のPDFを作成しました（" + counts + "）。新しいタブで開けなかったためダウンロードしました。");
     }
   } catch (e) {
+    if (pdfWin) { try { pdfWin.close(); } catch (e2) {} }
     showNotice("PDFを作成できませんでした。ネット接続を確認してもう一度試してください。");
   } finally {
     btn.disabled = false;
