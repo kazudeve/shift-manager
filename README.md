@@ -189,11 +189,21 @@
 - 店舗名の変更は確認ダイアログではなくブラウザの入力プロンプト（prompt）で受け付けます（簡略化）。
 - 名簿から人を削除しても、取り込み済みの希望と確定は残ります（表示上「名簿なし」と出ます）。
 
-## 公開方法（GitHub Pages の例）
+## 公開方法（GitHub Pages）と CI/CD
 
-1. リポジトリを作り、このフォルダの中身をそのまま入れて push
-2. リポジトリの Settings → Pages で公開ブランチを選ぶ
-3. 公開された URL の `index.html` が入口です（リンクは相対パスなので、そのまま動きます）
+公開は GitHub Actions のワークフロー（`.github/workflows/ci-cd.yml`）で行います（リポジトリの Settings → Pages の Source は「GitHub Actions」）。
+
+1. `main` ブランチへ push すると、まず「動作チェック」ジョブが自動で走ります（JS の文法チェック＋ `tests/` の動作テスト）
+2. チェックに合格したときだけ、「GitHub Pages へ公開」ジョブがアプリのファイルだけを集めて公開します
+3. チェックに落ちると公開されません（公開中のサイトは前のバージョンのまま）
+
+手元で同じチェックを回す場合：
+
+```
+node --check manager.js && node --check staff.js
+node tests/manager.test.js
+node tests/staff.test.js
+```
 
 ## 動作確認について
 
