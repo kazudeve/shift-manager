@@ -905,7 +905,11 @@ function renderAllGrid() {
         inner += "<span class=\"store-name\" style=\"color:" + colorOf(s) + "\">" + escapeHtml(s) + "</span>";
       });
       const cls = "cell-all" + (dupKeys[name + "|" + day] ? " dup" : "");
-      html += "<td class=\"" + cls + "\" data-name=\"" + escapeHtml(name) + "\" data-day=\"" + day + "\">" + inner + "</td>";
+      // 確定したマスは店舗の色で背景を染める（色味が一目で分かるよう少し濃いめの透過）
+      const bg = assigned.length
+        ? " style=\"background:" + colorOf(assigned[0]) + "59\""
+        : "";
+      html += "<td class=\"" + cls + "\"" + bg + " data-name=\"" + escapeHtml(name) + "\" data-day=\"" + day + "\">" + inner + "</td>";
     }
     html += "</tr>";
   });

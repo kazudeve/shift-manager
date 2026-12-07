@@ -20,8 +20,14 @@
     <label>あなたの名前
       <select id="name-select"></select>
     </label>
-    <label>対象の月
-      <input type="month" id="month-input">
+    <label>対象期間
+      <span class="period-row">
+        <input type="month" id="month-input">
+        <select id="half-select">
+          <option value="1">前半（1日〜15日）</option>
+          <option value="2">後半（16日〜末日）</option>
+        </select>
+      </span>
     </label>
     <span id="month-badge" class="badge month" hidden></span>
     <p class="hint" id="roster-note"></p>

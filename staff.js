@@ -124,7 +124,7 @@ function nextMark(cur) {
   return MARK_CYCLE[(i + 1) % MARK_CYCLE.length];
 }
 // 提出データを作る（未入力の日は含めない）
-// target は { period: "2027-01-1" }（期間リンク）か { month: "2027-01" }（月単位の旧運用）
+// target は { period: "2027-01-1" }（期間指定）か { month: "2027-01" }（月単位の旧運用）
 function buildSubmission(name, target, marks) {
   const out = {};
   Object.keys(marks).forEach(function (day) {
@@ -147,6 +147,7 @@ const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
 const nameSelect = document.getElementById("name-select");
 const monthInput = document.getElementById("month-input");
+const halfSelect = document.getElementById("half-select");
 const rosterNote = document.getElementById("roster-note");
 const calendarEl = document.getElementById("calendar");
 const summaryEl = document.getElementById("cal-summary");
@@ -178,7 +179,8 @@ function loadRoster() {
 
 const roster = loadRoster();
 
-// 現在の表示対象 { ym, start, end, key }。期間リンクならその期間、なければ選択中の月全体
+// 現在の表示対象 { ym, start, end, key }。期間リンクならその期間、旧形式リンクなら月全体、
+// リンクなしなら「月＋前半/後半」の選択中の期間
 function viewInfo() {
   if (roster.period) {
     const r = periodRange(roster.period);
@@ -186,7 +188,13 @@ function viewInfo() {
   }
   const ym = monthInput.value;
   if (!ym) return null;
-  return { ym: ym, start: 1, end: daysInMonth(ym), key: ym };
+  if (roster.month) {
+    // 旧形式リンク（対象月のみ）：月全体が対象
+    return { ym: ym, start: 1, end: daysInMonth(ym), key: ym };
+  }
+  const pid = ym + "-" + halfSelect.value;
+  const r = periodRange(pid);
+  return { ym: ym, start: r.start, end: r.end, key: pid };
 }
 
 function currentKey() {
@@ -280,12 +288,15 @@ function init() {
     // リンクに対象期間が入っていたら、その期間の日だけを表示して変更できないように固定する
     monthInput.value = periodToMonth(roster.period);
     monthInput.disabled = true;
+    halfSelect.value = String(periodToParts(roster.period).half);
+    halfSelect.disabled = true;
     badge.textContent = periodShortLabel(roster.period) + "（このリンク専用・変更できません）";
     badge.hidden = false;
   } else if (roster.month) {
     // 旧形式リンク（対象月のみ）：その月全体を初期表示にして変更できないように固定する
     monthInput.value = roster.month;
     monthInput.disabled = true;
+    halfSelect.disabled = true;
     badge.textContent = monthLabelText(roster.month) + "分（このリンク専用・変更できません）";
     badge.hidden = false;
   } else {
@@ -293,6 +304,7 @@ function init() {
   }
   nameSelect.addEventListener("change", renderCalendar);
   monthInput.addEventListener("change", renderCalendar);
+  halfSelect.addEventListener("change", renderCalendar);
   renderCalendar();
 }
 
@@ -301,7 +313,9 @@ document.getElementById("make-link").addEventListener("click", function () {
   const info = viewInfo();
   if (!name) { showNotice("名前を選んでください。"); return; }
   if (!info) { showNotice("月を選んでください。"); return; }
-  const target = roster.period ? { period: roster.period } : { month: info.ym };
+  const target = roster.period ? { period: roster.period }
+    : roster.month ? { month: info.ym }
+    : { period: info.key };
   const submission = buildSubmission(name, target, currentMarks());
   if (!Object.keys(submission.marks).length) {
     showNotice("まだ1日も入力されていません。カレンダーをタップしてから提出してください。");
@@ -310,7 +324,7 @@ document.getElementById("make-link").addEventListener("click", function () {
   const url = new URL("manager.html", location.href);
   url.hash = "s=" + encodeData(submission);
   linkText.value = url.toString();
-  const whenLabel = roster.period ? periodLabel(roster.period) : monthLabelText(info.ym);
+  const whenLabel = target.period ? periodLabel(target.period) : monthLabelText(info.ym);
   const lineText = "シフト希望を提出します（" + name + "／" + whenLabel + "）\n" + url.toString();
   document.getElementById("line-btn").href =
     "https://line.me/R/msg/text/?" + encodeURIComponent(lineText);
