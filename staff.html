@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>シフト希望の提出｜スタッフ用（モック）</title>
-<link rel="stylesheet" href="common.css?v=20261207d">
+<link rel="stylesheet" href="common.css?v=20261207e">
 </head>
 <body>
 <div class="wrap">
@@ -22,7 +22,8 @@
     </label>
     <label>対象期間
       <span class="period-row">
-        <input type="month" id="month-input">
+        <select id="month-year" aria-label="年"></select>
+        <select id="month-month" aria-label="月"></select>
         <select id="half-select">
           <option value="1">前半（1日〜15日）</option>
           <option value="2">後半（16日〜末日）</option>
@@ -59,6 +60,6 @@
 
   <p class="foot"><a href="index.html">← 入口ページへ</a></p>
 </div>
-<script src="staff.js?v=20261207d"></script>
+<script src="staff.js?v=20261207e"></script>
 </body>
 </html>

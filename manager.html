@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>シフト集計・決定｜店長用（モック）</title>
-<link rel="stylesheet" href="common.css?v=20261207d">
+<link rel="stylesheet" href="common.css?v=20261207e">
 </head>
 <body>
 <div class="wrap screen">
@@ -40,7 +40,8 @@
     <section class="card">
       <label>表示する期間
         <span class="period-row">
-          <input type="month" id="month-input">
+          <select id="month-year" aria-label="年"></select>
+          <select id="month-month" aria-label="月"></select>
           <select id="half-select">
             <option value="1">前半（1日〜15日）</option>
             <option value="2">後半（16日〜末日）</option>
@@ -126,7 +127,8 @@
       <h2>募集リンク作成 <span class="sub">スタッフ用リンクの発行（名簿＋対象期間入り）</span></h2>
       <label>スタッフ用リンクの対象期間（スタッフ側ではこの期間に固定されます）
         <span class="period-row">
-          <input type="month" id="link-month-input">
+          <select id="link-year" aria-label="年"></select>
+          <select id="link-month" aria-label="月"></select>
           <select id="link-half-select">
             <option value="1">前半（1日〜15日）</option>
             <option value="2">後半（16日〜末日）</option>
@@ -147,6 +149,6 @@
   <p class="foot"><a href="index.html">← 入口ページへ</a></p>
 </div>
 
-<script src="manager.js?v=20261207d"></script>
+<script src="manager.js?v=20261207e"></script>
 </body>
 </html>

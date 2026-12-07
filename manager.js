@@ -395,9 +395,11 @@ const mainTabsEl = document.getElementById("main-tabs");
 const rosterListEl = document.getElementById("roster-list");
 const storeListEl = document.getElementById("store-list");
 const staffLinkEl = document.getElementById("staff-link");
-const linkMonthInput = document.getElementById("link-month-input");
+const linkYearEl = document.getElementById("link-year");
+const linkMonthEl = document.getElementById("link-month");
 const linkHalfSelect = document.getElementById("link-half-select");
-const monthInput = document.getElementById("month-input");
+const monthYearEl = document.getElementById("month-year");
+const monthMonthEl = document.getElementById("month-month");
 const halfSelect = document.getElementById("half-select");
 const unsubmittedEl = document.getElementById("unsubmitted");
 const gridAllEl = document.getElementById("grid-all");
@@ -640,15 +642,43 @@ document.getElementById("add-name").addEventListener("click", function () {
 });
 
 /* ---------- スタッフ用リンク ---------- */
+/* ---------- 年・月の選択（端末により動かない月ピッカー入力の代わりに select で選ぶ） ---------- */
+function fillMonthSelects(yearEl, monthEl) {
+  const y0 = new Date().getFullYear() - 1;
+  yearEl.innerHTML = "";
+  for (let y = y0; y <= y0 + 3; y++) {
+    const o = document.createElement("option");
+    o.value = String(y);
+    o.textContent = y + "年";
+    yearEl.appendChild(o);
+  }
+  monthEl.innerHTML = "";
+  for (let m = 1; m <= 12; m++) {
+    const o = document.createElement("option");
+    o.value = String(m).padStart(2, "0");
+    o.textContent = m + "月";
+    monthEl.appendChild(o);
+  }
+}
+function monthSelectValue(yearEl, monthEl) {
+  if (!yearEl.value || !monthEl.value) return "";
+  return yearEl.value + "-" + monthEl.value;
+}
+function setMonthSelects(yearEl, monthEl, ym) {
+  const p = String(ym || "").split("-");
+  if (p.length === 2) { yearEl.value = p[0]; monthEl.value = p[1]; }
+}
+
 function linkPeriod() {
-  if (!linkMonthInput.value || !linkHalfSelect.value) return null;
-  const pid = linkMonthInput.value + "-" + linkHalfSelect.value;
+  const ym = monthSelectValue(linkYearEl, linkMonthEl);
+  if (!ym || !linkHalfSelect.value) return null;
+  const pid = ym + "-" + linkHalfSelect.value;
   return isValidPeriod(pid) ? pid : null;
 }
 function setLinkPeriod(pid) {
   const p = periodToParts(pid);
   if (!p) return;
-  linkMonthInput.value = periodToMonth(pid);
+  setMonthSelects(linkYearEl, linkMonthEl, periodToMonth(pid));
   linkHalfSelect.value = String(p.half);
 }
 function renderStaffLink() {
@@ -856,12 +886,13 @@ function renderGrids() {
 function syncPeriodControls() {
   const p = periodToParts(state.period);
   if (!p) return;
-  monthInput.value = periodToMonth(state.period);
+  setMonthSelects(monthYearEl, monthMonthEl, periodToMonth(state.period));
   halfSelect.value = String(p.half);
 }
 function onDisplayPeriodChange() {
-  if (!monthInput.value || !halfSelect.value) return;
-  const pid = monthInput.value + "-" + halfSelect.value;
+  const ym = monthSelectValue(monthYearEl, monthMonthEl);
+  if (!ym || !halfSelect.value) return;
+  const pid = ym + "-" + halfSelect.value;
   if (!isValidPeriod(pid)) return;
   state.period = pid;
   save();
@@ -871,9 +902,11 @@ function onDisplayPeriodChange() {
   renderUnsubmitted();
   renderGrids();
 }
-monthInput.addEventListener("change", onDisplayPeriodChange);
+monthYearEl.addEventListener("change", onDisplayPeriodChange);
+monthMonthEl.addEventListener("change", onDisplayPeriodChange);
 halfSelect.addEventListener("change", onDisplayPeriodChange);
-linkMonthInput.addEventListener("change", renderStaffLink);
+linkYearEl.addEventListener("change", renderStaffLink);
+linkMonthEl.addEventListener("change", renderStaffLink);
 linkHalfSelect.addEventListener("change", renderStaffLink);
 
 /* ---------- シフト表PDF（店舗別＋個人別を1ファイルにまとめて生成） ---------- */
@@ -1111,6 +1144,8 @@ function renderAll() {
   renderGrids();
 }
 function init() {
+  fillMonthSelects(monthYearEl, monthMonthEl);
+  fillMonthSelects(linkYearEl, linkMonthEl);
   syncPeriodControls();
   setLinkPeriod(state.period);
   renderAll();

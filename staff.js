@@ -146,7 +146,8 @@ const SAMPLE_ROSTER = ["マスター", "さくら", "れお", "みお", "そら"
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
 const nameSelect = document.getElementById("name-select");
-const monthInput = document.getElementById("month-input");
+const monthYearEl = document.getElementById("month-year");
+const monthMonthEl = document.getElementById("month-month");
 const halfSelect = document.getElementById("half-select");
 const rosterNote = document.getElementById("roster-note");
 const calendarEl = document.getElementById("calendar");
@@ -179,6 +180,37 @@ function loadRoster() {
 
 const roster = loadRoster();
 
+// 年・月の選択（端末により動かない月ピッカー入力の代わりに select で選ぶ）
+function fillMonthSelects() {
+  const y0 = new Date().getFullYear() - 1;
+  monthYearEl.innerHTML = "";
+  for (let y = y0; y <= y0 + 3; y++) {
+    const o = document.createElement("option");
+    o.value = String(y);
+    o.textContent = y + "年";
+    monthYearEl.appendChild(o);
+  }
+  monthMonthEl.innerHTML = "";
+  for (let m = 1; m <= 12; m++) {
+    const o = document.createElement("option");
+    o.value = String(m).padStart(2, "0");
+    o.textContent = m + "月";
+    monthMonthEl.appendChild(o);
+  }
+}
+function monthSelectValue() {
+  if (!monthYearEl.value || !monthMonthEl.value) return "";
+  return monthYearEl.value + "-" + monthMonthEl.value;
+}
+function setMonthSelects(ym) {
+  const p = String(ym || "").split("-");
+  if (p.length === 2) { monthYearEl.value = p[0]; monthMonthEl.value = p[1]; }
+}
+function setMonthDisabled(disabled) {
+  monthYearEl.disabled = disabled;
+  monthMonthEl.disabled = disabled;
+}
+
 // 現在の表示対象 { ym, start, end, key }。期間リンクならその期間、旧形式リンクなら月全体、
 // リンクなしなら「月＋前半/後半」の選択中の期間
 function viewInfo() {
@@ -186,7 +218,7 @@ function viewInfo() {
     const r = periodRange(roster.period);
     return { ym: periodToMonth(roster.period), start: r.start, end: r.end, key: roster.period };
   }
-  const ym = monthInput.value;
+  const ym = monthSelectValue();
   if (!ym) return null;
   if (roster.month) {
     // 旧形式リンク（対象月のみ）：月全体が対象
@@ -284,27 +316,29 @@ function init() {
   rosterNote.textContent = roster.fromLink
     ? "名簿入りリンクから開いています（スタッフ " + roster.names.length + " 名）。"
     : "リンクなしで開いたため、サンプル名簿で動作しています。";
+  fillMonthSelects();
   const badge = document.getElementById("month-badge");
   if (roster.period) {
     // リンクに対象期間が入っていたら、その期間の日だけを表示して変更できないように固定する
-    monthInput.value = periodToMonth(roster.period);
-    monthInput.disabled = true;
+    setMonthSelects(periodToMonth(roster.period));
+    setMonthDisabled(true);
     halfSelect.value = String(periodToParts(roster.period).half);
     halfSelect.disabled = true;
     badge.textContent = periodShortLabel(roster.period) + "（このリンク専用・変更できません）";
     badge.hidden = false;
   } else if (roster.month) {
     // 旧形式リンク（対象月のみ）：その月全体を初期表示にして変更できないように固定する
-    monthInput.value = roster.month;
-    monthInput.disabled = true;
+    setMonthSelects(roster.month);
+    setMonthDisabled(true);
     halfSelect.disabled = true;
     badge.textContent = monthLabelText(roster.month) + "分（このリンク専用・変更できません）";
     badge.hidden = false;
   } else {
-    monthInput.value = nextMonthValue();
+    setMonthSelects(nextMonthValue());
   }
   nameSelect.addEventListener("change", renderCalendar);
-  monthInput.addEventListener("change", renderCalendar);
+  monthYearEl.addEventListener("change", renderCalendar);
+  monthMonthEl.addEventListener("change", renderCalendar);
   halfSelect.addEventListener("change", renderCalendar);
   renderCalendar();
 }
