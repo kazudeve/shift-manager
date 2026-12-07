@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>シフト集計・決定｜店長用（モック）</title>
-<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="common.css?v=20261207d">
 </head>
 <body>
 <div class="wrap screen">
@@ -12,7 +12,7 @@
     <p class="kicker">MANAGER / 店長用</p>
     <h1>シフトの集計と決定</h1>
     <p class="lead">
-      店舗は「店舗管理」タブで追加・名前変更・削除ができます（初期は曽根／服部天神／庄内）。
+      店舗は「店舗」タブで追加・名前変更・削除ができます（初期は曽根／服部天神／庄内）。
       希望（○△✕）は人単位で共通、確定は下の全体グリッドでセルをタップして入れます（タップのたびに店舗が切り替わります）。
       単位は半月（前半＝1日〜15日／後半＝16日〜末日）です。
       作業内容はこの端末に自動保存されます。
@@ -55,7 +55,7 @@
       <div class="legend">
         <b class="o">○</b>＝出られる　<b class="t">△</b>＝できれば　<b class="x">✕</b>＝出られない<br>
         セルをタップすると、その人のその日の確定店舗が
-        未確定 → 店舗（店舗管理タブの並び順）→ 未確定 と切り替わります。
+        未確定 → 店舗（「店舗」タブの並び順）→ 未確定 と切り替わります。
         確定したマスは店舗の色に染まり、希望マークの下に店舗名も店舗の色で表示されます。
         所属店舗にチェックが入っている人は、その所属店舗の中だけで切り替わります。
         一番下の行は日ごとの確定人数の合計です。
@@ -100,13 +100,13 @@
         <input type="text" id="new-name" placeholder="新しい名前（例：あおい）">
         <button class="btn" id="add-name" type="button">追加</button>
       </div>
-      <p class="hint">所属店舗は複数選べます。所属していない店舗のシフトには入れられません。追加した人は、まず所属店舗にチェックを入れてください。店舗を増やすと、ここのチェックボックスにも自動で増えます（店舗管理タブ）。</p>
+      <p class="hint">所属店舗は複数選べます。所属していない店舗のシフトには入れられません。追加した人は、まず所属店舗にチェックを入れてください。店舗を増やすと、ここのチェックボックスにも自動で増えます（店舗タブ）。</p>
     </section>
   </div>
 
   <div id="panel-stores" hidden>
     <section class="card">
-      <h2>店舗管理 <span class="sub">店舗の追加・名前変更・削除</span></h2>
+      <h2>店舗 <span class="sub">店舗の追加・名前変更・削除</span></h2>
       <ul class="store-list" id="store-list"></ul>
       <div class="add-row">
         <input type="text" id="new-store-name" placeholder="新しい店舗名（例：江坂）">
@@ -123,7 +123,7 @@
 
   <div id="panel-link" hidden>
     <section class="card">
-      <h2>スタッフ用リンクの発行 <span class="sub">名簿＋対象期間入り</span></h2>
+      <h2>募集リンク作成 <span class="sub">スタッフ用リンクの発行（名簿＋対象期間入り）</span></h2>
       <label>スタッフ用リンクの対象期間（スタッフ側ではこの期間に固定されます）
         <span class="period-row">
           <input type="month" id="link-month-input">
@@ -147,6 +147,6 @@
   <p class="foot"><a href="index.html">← 入口ページへ</a></p>
 </div>
 
-<script src="manager.js"></script>
+<script src="manager.js?v=20261207d"></script>
 </body>
 </html>
